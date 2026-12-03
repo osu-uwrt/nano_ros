@@ -34,14 +34,19 @@ const char *CanmoreTransport::decode_error_str(unsigned int errorCode) {
 }
 
 bool CanmoreTransport::init() {
-    uint32_t idx = if_nametoindex(ifname_.c_str());
-    if (!idx) {
+#ifdef NROS_CANMORE_TRANSPORT_SPEC
+    // local testing build: ifname_ is a CANTransport spec (gsusb0, cannelloni:127.0.0.1:20000), no SocketCAN needed
+    const std::string &bus = ifname_;
+#else
+    uint32_t bus = if_nametoindex(ifname_.c_str());
+    if (!bus) {
         return false;
     }
+#endif
 
     try {
         Canmore::AgentMsgHandler &handler = *this;
-        can_agent_ = std::make_unique<Canmore::MsgAgent>(idx, handler);
+        can_agent_ = std::make_unique<Canmore::MsgAgent>(bus, handler);
         group_ = std::make_unique<Canmore::PollGroup>();
         group_->addFd(*can_agent_);
     } catch (const std::exception &e) {

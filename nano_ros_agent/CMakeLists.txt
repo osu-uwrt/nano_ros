@@ -26,9 +26,16 @@ add_subdirectory(
     ${CMAKE_CURRENT_BINARY_DIR}/common
 )
 
-add_subdirectory(
-    ${CMAKE_CURRENT_SOURCE_DIR}/../external/canmore canmore
-)
+# Local testing only: a titan_canmore checkout with its CANTransport backends (gs_usb, slcan, cannelloni), so the
+# agent runs without SocketCAN (macOS, or against firmware_simulator over cannelloni). Robot builds leave it empty
+set(NROS_CANMORE_DIR "" CACHE PATH "titan_canmore with CANTransport, empty uses external/canmore")
+if(NROS_CANMORE_DIR)
+    add_subdirectory(${NROS_CANMORE_DIR} canmore)
+else()
+    add_subdirectory(
+        ${CMAKE_CURRENT_SOURCE_DIR}/../external/canmore canmore
+    )
+endif()
 
 
 
@@ -41,6 +48,10 @@ add_executable(nano_ros_agent
 )
 
 # ament_target_dependencies(nano_ros_agent rclcpp)
+
+if(NROS_CANMORE_DIR)
+    target_compile_definitions(nano_ros_agent PRIVATE NROS_CANMORE_TRANSPORT_SPEC)
+endif()
 
 target_link_libraries(nano_ros_agent PRIVATE
     nano_ros_common
