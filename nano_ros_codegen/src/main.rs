@@ -132,6 +132,14 @@ fn main() -> Result<()> {
 
     let resolver = MsgResolver::new(&ros_prefix, &user_types)?;
 
+    // slashes in ROS names become underscores in C names, so two topics can land on the same one
+    let mut c_names = std::collections::HashMap::new();
+    for topic in &config.topics {
+        if let Some(first) = c_names.insert(topic.c_name(), &topic.name) {
+            return Err(anyhow!("topics '{}' and '{}' both generate C name '{}', rename one", first, topic.name, topic.c_name()));
+        }
+    }
+
     for topic in &mut config.topics {
         validate_topic_type(&topic.msg_type).with_context(|| format!("topic '{}'", topic.name))?;
         topic.fields = resolver.parse_type(&topic.msg_type).with_context(|| format!("Resolving topic type '{}'", topic.msg_type))?;

@@ -175,25 +175,25 @@ pub fn generate_user_function(topic: &Topic, code_out: &mut impl Write, user_fun
 
     match topic.topic_type {
         TopicType::Publisher => {
-            writeln!(code_out, "bool nros_publish_{}(const {} *msg) {{", topic.name, struct_name)?;
-            writeln!(code_out, "    return nros_publish({}_ID, {}, msg);", topic.name.to_uppercase(), serialize_fn)?;
+            writeln!(code_out, "bool nros_publish_{}(const {} *msg) {{", topic.c_name(), struct_name)?;
+            writeln!(code_out, "    return nros_publish({}_ID, {}, msg);", topic.c_name().to_uppercase(), serialize_fn)?;
             writeln!(code_out, "}}\n")?;   
-            user_funcs.push(format!("bool nros_publish_{}(const {} *msg);", topic.name, struct_name));
+            user_funcs.push(format!("bool nros_publish_{}(const {} *msg);", topic.c_name(), struct_name));
         },
         TopicType::Subscriber => {
-            writeln!(code_out, "static void (*{}_cb)(const {} *) = NULL;\n", topic.name, struct_name)?;
+            writeln!(code_out, "static void (*{}_cb)(const {} *) = NULL;\n", topic.c_name(), struct_name)?;
 
-            writeln!(code_out, "static void nros_{}_subscriber_handler(ucdrBuffer *buf) {{", topic.name)?;
+            writeln!(code_out, "static void nros_{}_subscriber_handler(ucdrBuffer *buf) {{", topic.c_name())?;
             writeln!(code_out, "    {} msg;", struct_name)?;
-            writeln!(code_out, "    if ({}__deserialize(buf, &msg) && {}_cb) {{", prefix, topic.name)?;
-            writeln!(code_out, "        {}_cb(&msg);", topic.name)?;
+            writeln!(code_out, "    if ({}__deserialize(buf, &msg) && {}_cb) {{", prefix, topic.c_name())?;
+            writeln!(code_out, "        {}_cb(&msg);", topic.c_name())?;
             writeln!(code_out, "    }}")?;
             writeln!(code_out, "}}\n")?;
 
-            writeln!(code_out, "void nros_set_{}_subscriber_cb(void (*cb)(const {} *msg)) {{", topic.name, struct_name)?;
-            writeln!(code_out, "    {}_cb = cb;", topic.name)?;
+            writeln!(code_out, "void nros_set_{}_subscriber_cb(void (*cb)(const {} *msg)) {{", topic.c_name(), struct_name)?;
+            writeln!(code_out, "    {}_cb = cb;", topic.c_name())?;
             writeln!(code_out, "}}\n")?;
-            user_funcs.push(format!("void nros_set_{}_subscriber_cb(void (*cb)(const {} *msg));", topic.name, struct_name));
+            user_funcs.push(format!("void nros_set_{}_subscriber_cb(void (*cb)(const {} *msg));", topic.c_name(), struct_name));
         }
     }
     Ok(())
@@ -268,7 +268,7 @@ pub fn max_payload_size(topic: &Topic) -> usize {
 pub fn generate_topic_sizes(topics: &Vec<Topic>, out: &mut impl Write) -> Result<()> {
     writeln!(out, "// Largest payload each topic's message can serialize to, CDR encapsulation header included")?;
     for topic in topics {
-        writeln!(out, "#define {}_MAX_SIZE {}u", topic.name.to_uppercase(), max_payload_size(topic))?;
+        writeln!(out, "#define {}_MAX_SIZE {}u", topic.c_name().to_uppercase(), max_payload_size(topic))?;
     }
     writeln!(out)?;
     Ok(())
@@ -278,7 +278,7 @@ pub fn generate_topic_sizes(topics: &Vec<Topic>, out: &mut impl Write) -> Result
 /// a name too long to register fails the build instead of being dropped at runtime
 pub fn generate_wire_checks(topics: &Vec<Topic>, out: &mut impl Write) -> Result<()> {
     for topic in topics {
-        let upper = topic.name.to_uppercase();
+        let upper = topic.c_name().to_uppercase();
         let size = max_payload_size(topic);
         writeln!(out, "_Static_assert({upper}_MAX_SIZE <= NROS_MAX_PAYLOAD,")?;
         writeln!(out, "    \"topic `{}` ({}) can serialize to {size} bytes, more than NROS_MAX_PAYLOAD; raise NROS_BUFFER_SIZE in protocol.h or use a smaller message\");",
@@ -303,7 +303,7 @@ pub fn generate_topic_ids(topics: &Vec<Topic>, out: &mut impl Write) -> Result<(
                 if pub_id >= 255 {
                     return Err(anyhow!("publisher {} id out of range", topic.name))
                 } else {
-                    writeln!(out, "#define {}_ID {}u", topic.name.to_uppercase(), pub_id)?;
+                    writeln!(out, "#define {}_ID {}u", topic.c_name().to_uppercase(), pub_id)?;
                     pub_id += 1;
                 }
             },
@@ -311,7 +311,7 @@ pub fn generate_topic_ids(topics: &Vec<Topic>, out: &mut impl Write) -> Result<(
                 if sub_id >= 127 {
                     return Err(anyhow!("subscriber {} id out of range", topic.name));
                 } else {
-                    writeln!(out, "#define {}_ID {}u", topic.name.to_uppercase(), sub_id)?;
+                    writeln!(out, "#define {}_ID {}u", topic.c_name().to_uppercase(), sub_id)?;
                     sub_id += 1;
                 }
             }
@@ -341,7 +341,7 @@ pub fn generate_topic_array(topics: &Vec<Topic>, out: &mut impl Write) -> Result
     writeln!(out, "const nros_topic_t nros_topics[{}] = {{", topics.len())?;
     for topic in topics {
         writeln!(out, "    {{")?;
-        writeln!(out, "        .topic_id = {}_ID,", topic.name.to_uppercase())?;
+        writeln!(out, "        .topic_id = {}_ID,", topic.c_name().to_uppercase())?;
         writeln!(out, "        .topic_name = \"{}\",", topic.name)?;
         writeln!(out, "        .topic_type = \"{}\",", topic.msg_type)?;
         match topic.topic_type {
@@ -349,7 +349,7 @@ pub fn generate_topic_array(topics: &Vec<Topic>, out: &mut impl Write) -> Result
                 writeln!(out, "        .cb = NULL,")?;
             },
             TopicType::Subscriber => {
-                writeln!(out, "        .cb = nros_{}_subscriber_handler,", topic.name)?;
+                writeln!(out, "        .cb = nros_{}_subscriber_handler,", topic.c_name())?;
             },
         }
         writeln!(out, "        .qos = {},", topic.qos.c_name())?;

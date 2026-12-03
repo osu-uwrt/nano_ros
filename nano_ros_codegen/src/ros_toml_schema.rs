@@ -60,6 +60,15 @@ pub struct Topic {
     pub fields: Vec<MsgField>,  // populated after parsing .msg file
 }
 
+impl Topic {
+    /// The topic name as it goes into C identifiers (`nros_publish_<c_name>`, `<C_NAME>_ID`). ROS
+    /// names can have slashes (`state/firmware`), so anything that isn't a letter, digit or `_`
+    /// becomes `_`. The registered ROS name stays `name`.
+    pub fn c_name(&self) -> String {
+        self.name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' }).collect()
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct NanoRosConfig {
     pub board: BoardInfo,
@@ -68,6 +77,15 @@ pub struct NanoRosConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn c_name_replaces_slashes() {
+        let config = toml::from_str::<NanoRosConfig>(
+            "[board]\nname = \"b\"\ntransport = \"can\"\n\n[[topics]]\nname = \"state/depth/raw\"\ntopic_type = \"publisher\"\nmsg_type = \"std_msgs/msg/UInt8\"\n"
+        ).unwrap();
+        assert_eq!(config.topics[0].c_name(), "state_depth_raw");
+        assert_eq!(config.topics[0].name, "state/depth/raw");
+    }
 
     fn parse(qos_line: &str) -> Result<NanoRosConfig, toml::de::Error> {
         toml::from_str(&format!(
