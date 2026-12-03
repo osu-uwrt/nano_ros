@@ -35,6 +35,23 @@
         "type": "github"
       }
     },
+    "mercury-common": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788668792,
+        "narHash": "sha256-qSrhpnUUAdAo0qYxPNkLh1haiS6e0uLKP6rxmFbVQtE=",
+        "owner": "osu-uwrt",
+        "repo": "mercury_common",
+        "rev": "4e9244e35bf9f14512d460b408b60fbfc0913c05",
+        "type": "github"
+      },
+      "original": {
+        "owner": "osu-uwrt",
+        "repo": "mercury_common",
+        "rev": "4e9244e35bf9f14512d460b408b60fbfc0913c05",
+        "type": "github"
+      }
+    },
     "nix-ros-overlay": {
       "inputs": {
         "flake-utils": "flake-utils",
@@ -108,6 +125,7 @@
     },
     "root": {
       "inputs": {
+        "mercury-common": "mercury-common",
         "uwrt": "uwrt"
       }
     },
