@@ -26,3 +26,10 @@ target_include_directories(libnanoros INTERFACE
     #${CMAKE_CURRENT_LIST_DIR}/../common/include
     ${CMAKE_CURRENT_LIST_DIR}/include
 )
+
+# Optional time sync, see nano_ros_time.h. Link this as well as libnanoros to use it
+add_library(libnanoros_time INTERFACE)
+target_sources(libnanoros_time INTERFACE
+    ${CMAKE_CURRENT_LIST_DIR}/src/nano_ros_time.c
+)
+target_link_libraries(libnanoros_time INTERFACE libnanoros)

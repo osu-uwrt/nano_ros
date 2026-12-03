@@ -41,6 +41,7 @@ private:
     void spawn_client(const PeerID id, Session &s);
     void send_discover(PeerID to);
     void send_ping(PeerID to);
+    void send_time_sync(PeerID to, const WireFrame &request);
     void send_ack(PeerID to, uint8_t topic_id, nros_ack_status_t status);
     void frame_dispatch(PeerID from, WireFrame &frame);
     void ack_client();

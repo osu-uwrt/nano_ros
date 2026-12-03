@@ -66,6 +66,23 @@ void Agent::send_ping(PeerID to) {
     transport_->send_frame(to, frame, 0);
 }
 
+// Echoes the board's stamp back with our realtime clock, read as late as we can so the board's
+// midpoint estimate is as close as it gets
+void Agent::send_time_sync(PeerID to, const WireFrame &request) {
+    nros_time_sync_payload_t p;
+    memcpy(&p, request.payload.data(), sizeof(p));
+
+    WireFrame reply;
+    reply.header.type = NROS_PACKET_TIME_SYNC;
+    reply.header.topic_id = 0;
+    reply.header.length = sizeof(p);
+
+    auto now = std::chrono::system_clock::now().time_since_epoch();
+    p.agent_epoch_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(now).count();
+    reply.payload.assign(reinterpret_cast<uint8_t *>(&p), reinterpret_cast<uint8_t *>(&p) + sizeof(p));
+    transport_->send_frame(to, reply, 0);
+}
+
 static constexpr std::chrono::milliseconds PING_PERIOD{500};
 
 bool Agent::run() {
@@ -158,6 +175,15 @@ void Agent::frame_dispatch(PeerID from, WireFrame &frame) {
         printf("(peer %u) says hello, asking it to register\n", from);
         sessions_.erase(from);
         send_discover(from);
+        break;
+    }
+ 
+    case NROS_PACKET_TIME_SYNC: {
+        if (frame.payload.size() < sizeof(nros_time_sync_payload_t)) {
+            fprintf(stderr, "(peer %u) short TIME_SYNC, ignoring\n", from);
+            break;
+        }
+        send_time_sync(from, frame);
         break;
     }
  

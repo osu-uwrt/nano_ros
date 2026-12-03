@@ -31,6 +31,7 @@ typedef enum {
     NROS_PACKET_DISCOVER = 0x05, // from agent to tell mcu to give up its topics
     NROS_PACKET_HELLO    = 0x07, // from mcu when it isn't registered, asks the agent for a DISCOVER
     NROS_PACKET_PING     = 0x08, // from agent to a registered mcu, so it can tell the agent is still there
+    NROS_PACKET_TIME_SYNC = 0x09, // mcu asks for the agent's clock, agent echoes it back with its time
 } nros_packet_type_t;
 
 typedef struct {
@@ -85,5 +86,14 @@ typedef struct {
 } __attribute__((packed)) nros_ack_payload_t;
 
 NROS_STATIC_ASSERT(sizeof(nros_ack_payload_t) == 2, "nros_ack_payload_t must be 2 bytes on the wire");
+
+// TIME_SYNC payload, both ways. The mcu sends its uptime with agent_epoch_ns 0, the agent sends
+// the same uptime back and fills in its realtime clock
+typedef struct {
+    uint64_t board_uptime_us; // mcu clock when the request went out, echoed by the agent
+    uint64_t agent_epoch_ns;  // agent CLOCK_REALTIME when it answered
+} __attribute__((packed)) nros_time_sync_payload_t;
+
+NROS_STATIC_ASSERT(sizeof(nros_time_sync_payload_t) == 16, "nros_time_sync_payload_t must be 16 bytes on the wire");
 
 #endif // PROTOCOL_H

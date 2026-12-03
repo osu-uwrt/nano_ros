@@ -1,4 +1,5 @@
 #include "nano_ros.h"
+#include "nano_ros_internal.h"
 #include "protocol.h"
 #include "nros_stream_parser.h"
 #include <stddef.h>
@@ -81,6 +82,7 @@ static bool hello_pending = true;  // announce as soon as we can after boot
 static uint32_t last_rx_ms;
 static uint32_t last_hello_ms;
 static uint32_t ack_wait_start_ms;
+static const nros_time_hooks_t *time_hooks; // set by nros_time_init, NULL when time sync is off
 
 static uint32_t now_ms() {
     return clock_ms ? clock_ms() : 0;
@@ -310,6 +312,16 @@ static bool nros_dispatch(const nros_frame_header_t *header, const uint8_t paylo
     case NROS_PACKET_PING: {
         break; // receiving it is the point
     }
+    case NROS_PACKET_TIME_SYNC: {
+        if (!time_hooks || header->length < sizeof(nros_time_sync_payload_t)) {
+            break;
+        }
+        uint64_t rx_us = time_hooks->now_us();
+        nros_time_sync_payload_t reply;
+        memcpy(&reply, payload, sizeof(reply));
+        time_hooks->on_reply(&reply, rx_us);
+        break;
+    }
     }
 }
 
@@ -379,6 +391,24 @@ static void send_hello() {
     tx.state = TX_SENDING_FRAME;
 }
 
+// Stamps the request as late as possible and writes it straight away, so the stamp is when it
+// actually left
+static void send_time_sync() {
+    nros_time_sync_payload_t req = { .agent_epoch_ns = 0 };
+    tx.header = (nros_frame_header_t) { .type = NROS_PACKET_TIME_SYNC, .topic_id = 0, .length = sizeof(req) };
+    tx.is_registration = false;
+    tx.bytes_sent = 0;
+
+    req.board_uptime_us = time_hooks->now_us();
+    tx.frame_len = encode_tx_frame((const uint8_t *) &req, sizeof(req));
+    if (tx.frame_len == 0) {
+        return;
+    }
+    tx.state = TX_SENDING_FRAME;
+    time_hooks->on_request_sent(req.board_uptime_us);
+    tx_poll();
+}
+
 // Moves the link along: starts registration on DISCOVER, announces while unregistered, and
 // times out a stalled registration or a missing agent (the timeouts need nros_set_clock)
 static void link_poll() {
@@ -412,6 +442,10 @@ static void link_poll() {
         hello_pending = false;
         last_hello_ms = now;
         send_hello();
+        return;
+    }
+    if (link_state == LINK_CONNECTED && time_hooks && time_hooks->request_due(time_hooks->now_us())) {
+        send_time_sync();
     }
 }
 
@@ -419,6 +453,10 @@ void nros_spin() {
     rx_poll();
     tx_poll();
     link_poll();
+}
+
+void nros_internal_set_time_hooks(const nros_time_hooks_t *hooks) {
+    time_hooks = hooks;
 }
 
 void nros_set_clock(nros_millis_fn millis) {
