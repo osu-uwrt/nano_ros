@@ -257,11 +257,13 @@ static bool nros_dispatch(const nros_frame_header_t *header, const uint8_t paylo
         break;
     }
     case NROS_PACKET_DATA: {
+#ifdef NROS_DEBUG
         printf("got data for: %d\n", header->topic_id);
         for (int i = 0; i < header->length; i++) {
             printf("%hhX", payload[i]);
         }
         printf("\n");
+#endif
         const nros_topic_t *topic = topic_map[header->topic_id];
         if (!topic || !topic->cb) {
             break; // not one of our subscriptions
@@ -504,6 +506,7 @@ bool nros_publish(uint8_t topic_id, nros_serialize_fn fn, const void* msg) {
     // tx.is_registration = false;
     // tx.state = TX_SENDING_HEADER;
 
+#ifdef NROS_DEBUG
     printf("serialized bytes: ");
     for (int i = 0; i < payload_len; i++) {
         printf("%02hhX", tx.payload_buffer[i]);
@@ -511,6 +514,7 @@ bool nros_publish(uint8_t topic_id, nros_serialize_fn fn, const void* msg) {
     printf("\n");
 
     printf("successful pub\n");
+#endif
 
     return true;
 }
