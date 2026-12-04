@@ -59,6 +59,18 @@ link libnanoros into your firmware and point `nano_ros_generate()` at your ros.t
 
 then #include both "nano_ros.h" and "nano_ros_codegen.h". for each topic you get a C struct for its message type, plus `nros_publish_<name>()` for publishers and `nros_set_<name>_subscriber_cb()` for subscribers
 
+#### connecting
+the library connects and reconnects on its own: if the board resets, the agent restarts, or the link drops, it registers again by itself. just keep calling `nros_spin()`. give it a clock so it can tell when the agent has gone away:
+
+```c
+static uint32_t millis(void) { return to_ms_since_boot(get_absolute_time()); }
+
+nros_set_clock(millis);
+nros_set_connection_cb(on_connection); // optional, called with true / false
+nros_init(&transport, true); // true: nros framing on a byte stream (serial), false: one frame per packet (CAN)
+```
+
+`nros_is_connected()` says where it's at, and publishes return false while disconnected. this works the same with either framing, and the agent keeps track of each board separately, so one board resetting doesn't disturb the others. without a clock it still registers whenever the agent asks, but it can't notice a lost agent
 `nros_set_<name>_subscriber_cb()` expects a function pointer that takes as an argument a pointer to the type of the message for that topic and likewise, `nros_publish_<name>()` expects a pointer to the message type for that topic.
 
 ### codegen
