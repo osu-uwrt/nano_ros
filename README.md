@@ -3,14 +3,19 @@
 a lightweight firmware library, codegen tool, and host side agent
 
 ## usage
-git clone --recurse-submodules <your-repo-url>
-or if already cloned
-git submodule update --init --recursive
+```bash
+$ git clone --recurse-submodules <url this repo [https/ssh]>
+```
+or if already cloned and need submodules need updated
+```bash
+$ git submodule update --init --recursive
+```
+
 
 ### ros.toml
 ros.toml is the file where topics are defined that will be used on a board
 
-an example of a ros.toml file is as follows. (naming conventions will change)
+an example of a ros.toml file is as follows.
 ```toml
 [board]
 name = "foo_board"
@@ -66,6 +71,7 @@ nros_init(&transport, true); // true: nros framing on a byte stream (serial), fa
 ```
 
 `nros_is_connected()` says where it's at, and publishes return false while disconnected. this works the same with either framing, and the agent keeps track of each board separately, so one board resetting doesn't disturb the others. without a clock it still registers whenever the agent asks, but it can't notice a lost agent
+`nros_set_<name>_subscriber_cb()` expects a function pointer that takes as an argument a pointer to the type of the message for that topic and likewise, `nros_publish_<name>()` expects a pointer to the message type for that topic.
 
 ### codegen
 
@@ -79,11 +85,19 @@ $ ./nano_ros_codegen <path to ros.toml> --user-msgs <path to user msgs, i.e. rip
 `--ros-prefix` defaults to the first entry of `AMENT_PREFIX_PATH`. generated files go in `generated/` next to the ros.toml unless you pass `--out-dir`. `--depfile <path>` also writes a Makefile-style list of every file codegen read, which is what the CMake integration uses
 
 ### nano_ros_agent
+It is expected that all of the types a client plans on using are sourced and built on the host side where nano_ros_agent is running. The clients do not need any ros2 type support for message types since nano_ros_codegen parses message files and builds the serde.
 
-spawn the agent on a port and go brr
+To use the agent, you can run it from the command line as follows
+
+For serial clients connected over USB
 
 ```bash
-$ nano_ros_agent serial /dev/ttyACM0 [baud]      # baud defaults to 115200
+$ nano_ros_agent serial /dev/<name> [baud]      # baud defaults to 115200
+```
+
+For clients connected over CAN using CANmore
+```bash
+$ nano_ros_agent can <can interface i.e. can0>
 ```
 
 run it with no arguments for the usage. ROS arguments go after `--ros-args` as usual. ctrl-c stops it
